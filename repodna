@@ -29,6 +29,128 @@ P = ctypes.POINTER(U)
 stretch = bind("stretch", P, U, P, U, U, U, U)
 
 
+def components(graph):
+    # Kosaraju with explicit stacks for deep import trees
+    seen = set()
+    order = []
+    rev = {x: [] for x in graph}
+    for x, targets in graph.items():
+        for y in targets:
+            rev[y].append(x)
+    for root in graph:
+        stack = [(root, False)]
+        while stack:
+            v, done = stack.pop()
+            if done:
+                order.append(v)
+            elif v not in seen:
+                seen.add(v)
+                stack.append((v, True))
+                stack.extend((w, False) for w in sorted(graph[v]))
+    while order:
+        root = order.pop()
+        if root not in seen:
+            continue
+        stack = [root]
+        seen.remove(root)
+        parent = {root: None}
+        while stack:
+            v = stack.pop()
+            for w in rev[v]:
+                if w in seen:
+                    seen.remove(w)
+                    stack.append(w)
+                    parent[w] = v
+        for w in sorted(graph[root]):
+            if w in parent:
+                cycle = [root]
+                while w is not None:
+                    cycle.append(w)
+                    w = parent[w]
+                yield cycle
+                break
+
+
+def analyze(sources, git):
+    import tree_sitter_javascript as js
+    import tree_sitter_typescript as ts
+    from tree_sitter import Language, Parser
+
+    graph = {x: set() for x in sources}
+    branches = {}
+    for path, src in sources.items():
+        ext = Path(path).suffix
+        lang = {".ts": ts.language_typescript, ".tsx": ts.language_tsx}.get(
+            ext, js.language
+        )
+        stack = [Parser(Language(lang())).parse(src.encode()).root_node]
+        branches[path] = 0
+        while stack:
+            node = stack.pop()
+            stack.extend(node.named_children)
+            if node.type in (
+                "if_statement",
+                "for_statement",
+                "for_in_statement",
+                "while_statement",
+                "do_statement",
+                "switch_case",
+            ):
+                branches[path] += 1
+            if node.type == "import":
+                print("Dynamic import", safe(path))
+            if node.type != "import_statement":
+                continue
+            ref = node.child_by_field_name("source")
+            if not ref or not ref.text[1:].startswith((b"./", b"../")):
+                continue
+            base = os.path.normpath(Path(path).parent / ref.text[1:-1].decode())
+            for suffix in (
+                "",
+                ".ts",
+                ".tsx",
+                ".js",
+                ".jsx",
+                "/index.ts",
+                "/index.tsx",
+                "/index.js",
+                "/index.jsx",
+            ):
+                if base + suffix in graph:
+                    graph[path].add(base + suffix)
+                    break
+            else:
+                print("Unresolved", safe(path), safe(base))
+    for cycle in components(graph):
+        print("Cycle", " -> ".join(map(safe, cycle)))
+    log = git(
+        "log",
+        "--no-merges",
+        "--since=90 days ago",
+        "--format=",
+        "--name-only",
+        "--relative",
+        "-z",
+        "--",
+        ".",
+    )
+    if log.returncode:
+        print("Review history unavailable")
+        return
+    counts = collections.Counter(map(os.fsdecode, log.stdout.split(b"\0")))
+    rank = bind("review_score", U, U)
+    for score, path in sorted((-rank(counts[x], branches[x]), x) for x in sources):
+        print(
+            "Review",
+            -score,
+            safe(path),
+            "changes",
+            counts[path],
+            "branches",
+            branches[path],
+        )
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("cmd", choices=["scan"])
@@ -40,6 +162,7 @@ def main():
         p.error("invalid directory or threshold")
     os.chdir(a.dir)
     files = {}
+    sources = {}
     ids = {}
     counts = collections.Counter()
     file_counts = collections.Counter()
@@ -77,7 +200,10 @@ def main():
                 f.lstat().st_mode
             ):
                 continue
-            lines = f.read_text("utf8").split("\n")
+            source = f.read_text("utf8")
+            if lang in ("JavaScript", "TypeScript"):
+                sources[name] = source
+            lines = source.split("\n")
             if lines[-1] == "":
                 lines.pop()
             files[name] = (U * len(lines))(
@@ -112,6 +238,7 @@ def main():
             f"{safe(b)}:{j + 1}-{j - neg}",
             f"{safe(c)}:{i + 1}-{i - neg}",
         )
+    analyze(sources, git)
     for e in errors:
         print(safe(e), file=sys.stderr)
     return int(bool(errors))

@@ -4,14 +4,17 @@
 
 ## ビルドと実行
 
-Linux x86-64、Blood 0.0.26、Clang 16 以上、Python 3.11 以上、Make、Git を使用します。Blood の共有ライブラリを Python 標準ライブラリから呼び出します。初回とソース変更時はリポジトリ直下で以下を実行してください。
+Linux x86-64、Blood 0.0.26、Clang 16 以上、Python 3.11 以上、Make、Git を使用します。Blood の共有ライブラリを Pythonから呼び出します。初回とソース変更時はリポジトリ直下で以下を実行してください。
 
 ```sh
+python3 -m pip install -r requirements.txt
 make check
 ./repodna scan .
 ```
 
-P0 の対象は末尾のタスク表を参照してください。以下の表示例はイメージで、P1 の機能は未実装です。
+## 拡張機能
+
+`./repodna scan .` で JS・TS の相対 import の循環と、直近90日の変更回数 × (分岐数 + 1) によるレビュー順位を表示します。構文解析には Tree-sitter を使います。
 
 ## リファクタリングの候補を探す
 
@@ -39,14 +42,14 @@ Duplicate block (32 lines)
 
 - [x] `.gitignore` を考慮してソースファイルを集め、言語別のファイル数と行数を集計する
 - [x] 重複したコードの両方の位置を、ファイル名と行番号で示す
-- [ ] モジュール間の循環依存を、参照をたどる順に表示する
-- [ ] Git の変更頻度とコードの複雑度を組み合わせて、レビュー候補を絞り込む
+- [x] モジュール間の循環依存を、参照をたどる順に表示する
+- [x] Git の変更頻度とコードの複雑度を組み合わせて、レビュー候補を絞り込む
 
 ## 設計と実装タスク
 
 [要件定義](docs/requirements.md) · [詳細設計](docs/design.md) · [Issue 一覧](https://github.com/AI1411/repodna/issues)
 
-P0 は初版、P1 は後続の拡張です。
+P0 は初版、P1 は追加機能です。
 
 <a name="tasks"></a>
 

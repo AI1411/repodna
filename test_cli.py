@@ -37,4 +37,26 @@ with tempfile.TemporaryDirectory() as d:
     # Simulate a hash collision; the native matcher checks line IDs.
     U = mod["U"]
     assert mod["stretch"]((U * 3)(1, 2, 3), 3, (U * 3)(1, 2, 4), 3, 0, 0, 3) == 2
+    Path("bad.py").unlink()
+    Path("a.ts").write_text("import './b'; if(x){} // if(x){}\n")
+    Path("b.js").write_text("import './c'")
+    Path("c.ts").write_text("import './a'; import 'pkg'")
+    Path("d.ts").write_text("// import './d'")
+    out = run("scan", ".")
+    assert out.count("Cycle") == 1 and "a.ts -> b.js -> c.ts -> a.ts" in out
+    assert "history unavailable" in out
+    sp.check_call(["git", "add", "."])
+    sp.check_call(
+        [
+            "git",
+            "-c",
+            "user.email=test@example.org",
+            "-c",
+            "user.name=test",
+            "commit",
+            "-qm",
+            "initial",
+        ]
+    )
+    assert "Review 2 a.ts changes 1 branches 1" in run("scan", ".")
 print("CLI checks passed")
