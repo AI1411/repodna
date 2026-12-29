@@ -29,4 +29,12 @@ with tempfile.TemporaryDirectory() as d:
     assert a == run("scan", ".", "--min-lines", "3")
     Path("bad.py").write_bytes(b"\xff")
     assert "bad.py" in run("scan", ".", code=1)
+    assert "TypeScript 1 files 5 lines" in run("scan", ".", code=1)
+    run("scan", ".", "--min-lines", "1", code=2)
+    import runpy
+
+    mod = runpy.run_path(str(exe))
+    # Simulate a hash collision; the native matcher checks line IDs.
+    U = mod["U"]
+    assert mod["stretch"]((U * 3)(1, 2, 3), 3, (U * 3)(1, 2, 4), 3, 0, 0, 3) == 2
 print("CLI checks passed")
