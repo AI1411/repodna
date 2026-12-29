@@ -71,7 +71,7 @@ def components(graph):
                 break
 
 
-def analyze(sources, git):
+def analyze(sources, git, a):
     import tree_sitter_typescript as ts
     from tree_sitter import Language, Parser
 
@@ -96,7 +96,7 @@ def analyze(sources, git):
                 "switch_case",
             ):
                 branches[path] += 1
-            if node.type == "import":
+            if node.type == "import" and not (a.only or a.summary):
                 print("Dynamic import", safe(path))
             if node.type != "import_statement":
                 continue
@@ -119,9 +119,17 @@ def analyze(sources, git):
                     graph[path].add(base + suffix)
                     break
             else:
-                print("Unresolved", safe(path), safe(base))
-    for cycle in components(graph):
-        print("Cycle", " -> ".join(map(safe, cycle)))
+                if not (a.only or a.summary):
+                    print("Unresolved", safe(path), safe(base))
+    if a.only in (None, "cycles"):
+        cycles = list(components(graph))
+        if a.summary or a.only:
+            print("Cycles", len(cycles))
+        if not a.summary:
+            for cycle in cycles:
+                print("Cycle", " -> ".join(map(safe, cycle)))
+    if a.only not in (None, "review"):
+        return
     log = git(
         "log",
         "--no-merges",
@@ -138,7 +146,14 @@ def analyze(sources, git):
         return
     counts = collections.Counter(map(os.fsdecode, log.stdout.split(b"\0")))
     rank = bind("review_score", U, U)
-    for score, path in sorted((-rank(counts[x], branches[x]), x) for x in sources):
+    ranks = sorted((-rank(counts[x], branches[x]), x) for x in sources)
+    if a.summary or a.only:
+        print("Review candidates", len(ranks))
+    if a.summary:
+        return
+    if a.top:
+        print("Omitted", max(0, len(ranks) - a.top))
+    for score, path in ranks[: a.top]:
         print(
             "Review",
             -score,
@@ -153,12 +168,20 @@ def analyze(sources, git):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("cmd", choices=["scan"])
-    p.add_argument("dir", type=Path)
+    p.add_argument("dir", type=Path, nargs="?", default=Path("."))
+    p.add_argument("--only", choices=["cycles", "duplicates", "review"])
+    p.add_argument("--summary", action="store_true")
+    p.add_argument("--locations", action="store_true")
+    p.add_argument("--top", type=int)
     p.add_argument("--min-lines", type=int, default=10)
     a = p.parse_args()
     n = a.min_lines
-    if n < 2 or not a.dir.is_dir():
-        p.error("invalid directory or threshold")
+    if not a.dir.is_dir():
+        p.error(f"{safe(a.dir)}: directory not found, try repodna scan .")
+    if n < 2:
+        p.error("use --min-lines 2 or higher")
+    if a.top is not None and a.top < 1:
+        p.error("try --top 5")
     os.chdir(a.dir)
     files = {}
     sources = {}
@@ -212,13 +235,20 @@ def main():
             file_counts[lang] += 1
         except (OSError, UnicodeError):
             errors.append(name)
-    print("Files", len(files), "Lines", sum(counts.values()))
-    for lang in sorted(counts):
-        print(lang, file_counts[lang], "files", counts[lang], "lines")
+    if not a.only:
+        print("Files", len(files), "Lines", sum(counts.values()))
+    if a.summary:
+        print("Read errors", len(errors))
+    if not (a.only or a.summary):
+        for lang in sorted(counts):
+            print(lang, file_counts[lang], "files", counts[lang], "lines")
     index = collections.defaultdict(list)
     matches = []
     for name, x in sorted(files.items(), key=lambda t: (-len(t[1]), t[0])):
-        print(len(x), safe(name))
+        if not (a.only or a.summary):
+            print(len(x), safe(name))
+        if a.only not in (None, "duplicates"):
+            continue
         for i in range(len(x) - n + 1):
             bucket = index[hash(tuple(x[i : i + n]))]
             for other, j in bucket:
@@ -230,14 +260,21 @@ def main():
                 if k >= n:
                     matches.append((-k, other, j, name, i))
             bucket.append((name, i))
-    for neg, b, j, c, i in sorted(matches):
+    if a.only in (None, "duplicates") and (a.summary or a.only):
+        print("Duplicates", len(matches))
+    for pair, (neg, b, j, c, i) in enumerate([] if a.summary else sorted(matches), 1):
+        if a.locations:
+            for path, line in ((b, j), (c, i)):
+                print(f"{safe(path)}:{line + 1}:1  pair {pair} end {line - neg}")
+            continue
         print(
             "Duplicate",
             -neg,
             f"{safe(b)}:{j + 1}-{j - neg}",
             f"{safe(c)}:{i + 1}-{i - neg}",
         )
-    analyze(sources, git)
+    if a.only != "duplicates":
+        analyze(sources, git, a)
     for e in errors:
         print(safe(e), file=sys.stderr)
     return int(bool(errors))

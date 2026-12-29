@@ -60,3 +60,28 @@ with tempfile.TemporaryDirectory() as d:
     )
     assert "Review 2 a.ts changes 1 branches 1" in run("scan", ".")
 print("CLI checks passed")
+
+with tempfile.TemporaryDirectory() as d:
+    os.chdir(d)
+    assert run("scan") == run("scan", ".")
+    for f in ["a a.ts", "b.ts"]:
+        Path(f).write_text("x\ny")
+    assert "Cycles 0" in run("scan", "--only", "cycles")
+    assert "Duplicates 1" in run("scan", "--summary", "--min-lines", "2")
+    assert "a a.ts:1:1" in run("scan", "--locations", "--min-lines", "2")
+    run("scan", "--top", "0", code=2)
+    sp.check_call(["git", "init", "-q"])
+    sp.check_call(["git", "add", "."])
+    sp.check_call(
+        [
+            "git",
+            "-c",
+            "user.email=test@example.org",
+            "-c",
+            "user.name=test",
+            "commit",
+            "-qm",
+            "initial",
+        ]
+    )
+    assert "Omitted 1" in run("scan", "--top", "1")
