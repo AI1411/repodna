@@ -1,0 +1,32 @@
+import os
+import subprocess as sp
+import tempfile
+from pathlib import Path
+
+exe = Path(__file__).resolve().with_name("repodna")
+
+
+def run(*args, code=0, **opts):
+    p = sp.run([exe, *args], capture_output=True, text=True, timeout=10, **opts)
+    assert p.returncode == code, (p.returncode, p.stdout, p.stderr)
+    return p.stdout + p.stderr
+
+
+with tempfile.TemporaryDirectory() as d:
+    os.chdir(d)
+    sp.check_call(["git", "init", "-q"])
+    Path(".gitignore").write_text("skip.ts")
+    Path("skip.ts").write_text("x")
+    Path("empty.py").touch()
+    Path("x.ts").write_text("1\n2")
+    Path("link.ts").symlink_to("x.ts")
+    assert "Files 2 Lines 2" in run("scan", ".")
+    run("scan", "missing", code=2)
+    Path("x.ts").write_text("1\n2\n3\n4\n5")
+    Path("y.js").write_bytes(Path("x.ts").read_bytes())
+    a = run("scan", ".", "--min-lines", "3")
+    assert a.count("Duplicate") == 1 and "x.ts:1-5" in a
+    assert a == run("scan", ".", "--min-lines", "3")
+    Path("bad.py").write_bytes(b"\xff")
+    assert "bad.py" in run("scan", ".", code=1)
+print("CLI checks passed")

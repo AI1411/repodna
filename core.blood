@@ -1,0 +1,13 @@
+namespace repodna
+
+@export("stretch")
+pub fn stretch(a:[u64], b:[u64], i:u64, j:u64, cap:u64)->u64 {
+    if i>0 && j>0 && a[i-1]==b[j-1] {return 0}
+    let k=0u64
+    while k<cap && i+k<a.len() && j+k<b.len() && a[i+k]==b[j+k] {k+=1}
+    k
+}
+test "maximal match" {
+    assert stretch([1,2,3],[1,2,4],0,0,3)==2
+    assert stretch([1,2],[1,2],1,1,2)==0
+}
