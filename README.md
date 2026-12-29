@@ -75,3 +75,45 @@ P0 は初版、P1 は追加機能です。
 | P0 | [R03](docs/requirements.md#r03) | [#3 規模と重複をまとめたレポートを出力する](https://github.com/AI1411/repodna/issues/3) | R01、R02 |
 | P1 | [R04](docs/requirements.md#r04) | [#4 相対 import の循環経路を抽出する](https://github.com/AI1411/repodna/issues/4) | R01 |
 | P1 | [R05](docs/requirements.md#r05) | [#5 変更頻度と分岐数からレビュー候補を順位付けする](https://github.com/AI1411/repodna/issues/5) | R03 |
+
+## 操作例
+
+### スキャン対象を省略したら現在のディレクトリを使う
+
+```sh
+repodna scan
+```
+
+対象省略時の集計が明示的な scan . と一致する。
+
+### 最初の画面で問題の件数を把握できる要約を追加する
+
+```sh
+repodna scan . --summary
+```
+
+対象ファイル数・総行数・重複組数・循環を検出したグループ数を表示し個別明細を省く。
+
+### 重複や循環など見たい項目だけを表示する
+
+```sh
+repodna scan . --only cycles
+```
+
+cycles、duplicates、review から選べ、該当なしの場合も対象項目と0件を示す。
+
+### レビュー候補を上位N件に絞り省略数を示す
+
+```sh
+repodna scan . --top 5
+```
+
+レビュー順位の先頭5件と残り件数を示し、同点時はパス順を保つ。
+
+### 重複箇所をエディタで開ける形式で表示する
+
+```sh
+repodna scan . --locations
+```
+
+各重複ペアを同じ番号でまとめ、双方の開始位置を path:line:column 形式で別々の行に示す。
