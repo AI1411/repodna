@@ -2,15 +2,30 @@
 
 リポジトリを走査して、コードの規模や重複、依存関係の偏りを調べます。初めて触るプロジェクトで、どのファイルから読み始めるかを決めるためのツールです。
 
-## ビルドと実行
+## インストール
 
-Linux x86-64、Blood 0.0.26、Clang 16 以上、Python 3.11 以上、Make、Git を使用します。Blood の共有ライブラリを Pythonから呼び出します。初回とソース変更時はリポジトリ直下で以下を実行してください。
+Apple Silicon 搭載の macOS 15 以降に対応しています。ビルドには Xcode Command Line Tools が必要です。
 
 ```sh
+brew install ai1411/tap/repodna
+brew test ai1411/tap/repodna
+```
+
+Homebrew が Python 3.13 を管理し、Blood 0.0.26 はビルド時だけ使用します。
+
+<details>
+<summary>ソースから開発する場合</summary>
+
+Blood 0.0.26 と Python 3.13 を用意し、リポジトリ直下で実行します。
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
 python3 -m pip install -r requirements.txt
 make check
-./repodna scan .
 ```
+
+</details>
 
 ## 拡張機能
 

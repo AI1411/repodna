@@ -1,2 +1,4 @@
 core.so
 __pycache__/
+core.dylib
+.venv/

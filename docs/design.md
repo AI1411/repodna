@@ -4,7 +4,7 @@
 
 ## 実装方針
 
-[Blood](https://github.com/anomalyco/blood) を使用する。初版の検証環境は Linux x86-64 を想定する。以下の型名と処理名は設計上の仮称で、Blood の既存 API を示すものではない。
+[Blood](https://github.com/anomalyco/blood) を使用する。対象は Apple Silicon 搭載の macOS 15 以降。以下の型名と処理名は設計上の仮称で、Blood の既存 API を示すものではない。
 
 ## データの流れ
 

@@ -1,8 +1,8 @@
 .PHONY: check
-core.so: core.blood package.blood
-	blood build repodna --emit cdylib -o core.so
+core.dylib: core.blood package.blood
+	blood build repodna --emit cdylib -o core.dylib
 
-check: core.so
+check: core.dylib
 	blood check
 	blood test
 	python3 test_cli.py

@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-lib = ctypes.CDLL(str(Path(__file__).resolve().with_name("core.so")))
+lib = ctypes.CDLL(str(Path(__file__).resolve().with_name("core.dylib")))
 
 
 def bind(name, *types):
@@ -72,7 +72,6 @@ def components(graph):
 
 
 def analyze(sources, git):
-    import tree_sitter_javascript as js
     import tree_sitter_typescript as ts
     from tree_sitter import Language, Parser
 
@@ -81,7 +80,7 @@ def analyze(sources, git):
     for path, src in sources.items():
         ext = Path(path).suffix
         lang = {".ts": ts.language_typescript, ".tsx": ts.language_tsx}.get(
-            ext, js.language
+            ext, ts.language_tsx
         )
         stack = [Parser(Language(lang())).parse(src.encode()).root_node]
         branches[path] = 0
